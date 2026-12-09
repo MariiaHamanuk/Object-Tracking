@@ -1,0 +1,71 @@
+{
+  "results": "/home/nstr/code/uni/ai/Object-Tracking/data/sota_norm/globaltrack",
+  "split": "/home/nstr/code/uni/ai/Object-Tracking/data/testing_set.txt",
+  "window": 30,
+  "iou_thr": 0.5,
+  "lock_window": 10,
+  "overall": {
+    "AUC": 52.10949560169153,
+    "OP50": 61.39828146695311,
+    "OP75": 45.44454211528566,
+    "Precision": 52.85749357138608,
+    "NormPrecision": 59.88722440617149,
+    "n_sequences": 280
+  },
+  "videos_with_absence": {
+    "AUC": 47.1965146398627,
+    "OP50": 55.3115234301505,
+    "OP75": 40.230992053162694,
+    "Precision": 49.42211488601026,
+    "NormPrecision": 53.73351193792227,
+    "n_sequences": 164
+  },
+  "videos_without_absence": {
+    "AUC": 59.05543420289779,
+    "OP50": 70.00369800174295,
+    "OP75": 52.81542323759746,
+    "Precision": 57.71440826450357,
+    "NormPrecision": 68.58730065438598,
+    "n_sequences": 116
+  },
+  "occlusion": {
+    "n_episodes": 902,
+    "n_locked_before": 443,
+    "ORR": 83.52144469525959,
+    "ORR_all": 65.07760532150776,
+    "median_frames_to_recover": 2.0,
+    "mean_iou_after": 42.62740170201526,
+    "ORR_by_length": {
+      "1-5": {
+        "n": 231,
+        "ORR": 82.25108225108225
+      },
+      "6-30": {
+        "n": 154,
+        "ORR": 87.01298701298701
+      },
+      "31-150": {
+        "n": 54,
+        "ORR": 79.62962962962963
+      },
+      ">150": {
+        "n": 4,
+        "ORR": 75.0
+      }
+    },
+    "ORR_by_kind": {
+      "both": {
+        "n": 9,
+        "ORR": 88.88888888888889
+      },
+      "full_occlusion": {
+        "n": 249,
+        "ORR": 83.13253012048193
+      },
+      "out_of_view": {
+        "n": 185,
+        "ORR": 83.78378378378379
+      }
+    }
+  }
+}

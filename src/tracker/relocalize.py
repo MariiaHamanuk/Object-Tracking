@@ -19,6 +19,7 @@ import torch
 import torch.nn.functional as F
 
 from src.tracker.fusion import VJEPACache, search_crop
+from src.tracker.ostrack import default_choice
 from src.vjepa.encoder import pool_box
 
 RANKED = ("score", "surp", "local", "rise", "online")
@@ -55,6 +56,8 @@ class RelocParams:
     drift_check: bool = False
     drift_margin: float = 0.15
     motion: float = 0.0
+    judge: str = "ostrack"         # ostrack: OSTrack's score decides | vjepa: V-JEPA may overrule (see judge())
+    judge_delta: float = 0.10      # vjepa judge: min similarity-to-first-appearance advantage of the candidate
 
 
 class RunningRank:
@@ -97,6 +100,7 @@ class VJEPARelocalizer:
         self.prev_local = None
         self.warned, self.last_trigger = False, -10**9
         self.log = []
+        self.cand_log = []  # one row per candidate OSTrack verified (see judge())
 
     def _map(self, t: int) -> torch.Tensor:
         return torch.from_numpy(self.cache.at(t).astype(np.float32))
@@ -242,4 +246,45 @@ class VJEPARelocalizer:
                 if n_future == self.p.future_k:
                     break
         self.log[-1].update(n_vjepa=len(picked), n_yolo=n_yolo, n_future=n_future)
+        self.sources = ["vjepa"] * len(picked) + ["yolo"] * n_yolo + ["future"] * n_future
+        self.trigger = "drift" if drift else "doubt"
         return boxes[0] if self.p.candidates == 1 and n_yolo + n_future == 0 else np.stack(boxes)
+
+    def judge(self, i: int, box, score: float, outs, out_scores, min_score: float) -> int | None:
+        """Choose among the candidates OSTrack re-ran on frame i (called by OSTrackRunner._verify).
+
+        Every candidate is logged with OSTrack's score and V-JEPA's similarity of its box to the first appearance
+        (s_first) and to the matching memory (s_mem), next to the same numbers for the current box, so the
+        decisions can be labelled with the GT afterwards (scripts/analyze_judge.py).
+
+        judge="ostrack": OSTrack's score decides (default_choice: the original behaviour).
+        judge="vjepa": if OSTrack's rule accepts nobody, a candidate that reaches min_score and whose box looks
+        clearly more like the first appearance than the current box (s_first gap > judge_delta) is accepted;
+        among several, the most similar. It targets OSTrack sitting confidently on a distractor."""
+        fmap = self._map(i)
+        m = F.normalize(self.m_first + self.m_recent, dim=0)
+
+        def sims(b):
+            v = F.normalize(pool_box(fmap, b, self.w, self.h), dim=0)
+            return float((v * self.m_first).sum()), float((v * m).sum())
+
+        cur_first, cur_mem = sims(box)
+        k_default = default_choice(score, out_scores, min_score)
+        k, rule = k_default, "ostrack"
+        cand = [sims(b) for b in outs]
+        if self.p.judge == "vjepa" and k_default is None:
+            ok = [j for j, (sf, _) in enumerate(cand)
+                  if out_scores[j] >= min_score and sf - cur_first > self.p.judge_delta]
+            if ok:
+                k, rule = max(ok, key=lambda j: cand[j][0]), "vjepa"
+        sources = getattr(self, "sources", None) or []
+        for j, (b, sc, (sf, sm)) in enumerate(zip(outs, out_scores, cand)):
+            self.cand_log.append(dict(
+                frame=i, trigger=getattr(self, "trigger", ""), cand=j,
+                source=sources[j] if j < len(sources) else "",
+                cur_x=box[0], cur_y=box[1], cur_w=box[2], cur_h=box[3], cur_score=score,
+                cur_s_first=cur_first, cur_s_mem=cur_mem,
+                x=b[0], y=b[1], w=b[2], h=b[3], score=sc, s_first=sf, s_mem=sm,
+                warned=bool(self.warned), chosen=k == j, chosen_by=rule if k == j else "",
+                default_choice=k_default == j))
+        return k

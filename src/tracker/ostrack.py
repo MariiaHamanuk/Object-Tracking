@@ -29,7 +29,8 @@ def setup_ostrack(save_dir: Path):
 
 
 class OSTrackRunner:
-    def __init__(self, checkpoint: Path, config: str = DEFAULT_CONFIG, save_dir: Path = REPO_ROOT / "output"):
+    def __init__(self, checkpoint: Path, config: str = DEFAULT_CONFIG, save_dir: Path = REPO_ROOT / "output",
+                 search_factor: float | None = None):
         setup_ostrack(save_dir)
         from lib.test.parameter.ostrack import parameters
         from lib.test.tracker.ostrack import OSTrack
@@ -37,6 +38,8 @@ class OSTrackRunner:
         params = parameters(config)
         params.checkpoint = str(checkpoint)
         params.debug = 0
+        if search_factor is not None:  # wider/narrower local search (control experiment); default 4.0
+            params.search_factor = float(search_factor)
         self.tracker = OSTrack(params, "lasot")
         self.vjepa = None
         self._record_scores()
@@ -155,7 +158,8 @@ class OSTrackRunner:
                     self.tracker.state = [float(v) for v in cands[0]]
                     moved.append(i)
                 else:
-                    best = self._verify(image, cands, boxes[i], scores[i], verify_min)
+                    best = self._verify(image, cands, boxes[i], scores[i], verify_min,
+                                        judge=getattr(hook, "judge", None), frame=i)
                     checks.append(dict(frame=i, score=float(scores[i]), n_candidates=len(cands),
                                        best_score=best[1], accepted=best[0] is not None, best_index=best[2]))
                     if best[0] is not None:
@@ -164,13 +168,32 @@ class OSTrackRunner:
             times[i] = time.perf_counter() - t
         return dict(boxes=boxes, scores=scores, times=times, moved=np.array(moved, dtype=int), checks=checks)
 
-    def _verify(self, image, candidates, box, score, min_score: float = 0.0):
-        """Returns (best box or None, its score, its index or -1); leaves the tracker state on the winner."""
-        best_box, best_score, best_idx = None, float(score), -1
-        for k, c in enumerate(candidates):
+    def _verify(self, image, candidates, box, score, min_score: float = 0.0, judge=None, frame: int = -1):
+        """Re-run OSTrack around every candidate on the same frame and pick one (or none).
+
+        Default rule: the candidate with the highest score, if it beats the current score and reaches `min_score`.
+        `judge(frame, box, score, outs, out_scores, min_score) -> index or None` replaces the rule (it may also
+        just log and apply the default rule). Returns (best box or None, its score, its index or -1) and leaves
+        the tracker state on the winner, or on `box` if there is none."""
+        outs, out_scores = [], []
+        for c in candidates:
             self.tracker.state = [float(v) for v in c]
-            out = self.tracker.track(image)["target_bbox"]
-            if self.last_score > max(best_score, min_score):
-                best_box, best_score, best_idx = np.asarray(out, dtype=float), float(self.last_score), k
-        self.tracker.state = [float(v) for v in (best_box if best_box is not None else box)]
-        return best_box, best_score, best_idx
+            outs.append(np.asarray(self.tracker.track(image)["target_bbox"], dtype=float))
+            out_scores.append(float(self.last_score))
+        if judge is not None:
+            k = judge(frame, np.asarray(box, dtype=float), float(score), outs, out_scores, min_score)
+        else:
+            k = default_choice(float(score), out_scores, min_score)
+        if k is None:
+            self.tracker.state = [float(v) for v in box]
+            return None, float(score), -1
+        self.tracker.state = [float(v) for v in outs[k]]
+        return outs[k], out_scores[k], k
+
+
+def default_choice(score: float, out_scores: list[float], min_score: float = 0.0) -> int | None:
+    """OSTrack as the only judge: the best-scoring candidate if it beats the current score and `min_score`."""
+    if not out_scores:
+        return None
+    k = int(np.argmax(out_scores))
+    return k if out_scores[k] > max(score, min_score) else None

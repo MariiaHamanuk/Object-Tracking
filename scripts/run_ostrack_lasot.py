@@ -73,6 +73,14 @@ def main():
                    help="also propose when OSTrack is confident but V-JEPA sees the target clearly elsewhere")
     p.add_argument("--motion", type=float, default=0.0,
                    help="rank V-JEPA candidates by similarity - MOTION x distance to the predicted track, e.g. 0.2")
+    p.add_argument("--search-factor", type=float, default=None,
+                   help="OSTrack's search crop side / box size (config default 4.0); a wider-window control")
+    p.add_argument("--judge", default="ostrack", choices=["ostrack", "vjepa"],
+                   help="with --reloc-verify: who accepts a candidate. ostrack = its score must beat the current "
+                        "one (original); vjepa = V-JEPA may also accept one that looks clearly more like the "
+                        "first appearance than the current box (see VJEPARelocalizer.judge)")
+    p.add_argument("--judge-delta", type=float, default=0.10,
+                   help="--judge vjepa: needed similarity-to-first-appearance advantage of the candidate")
     p.add_argument("--surprise-gate", action="store_true",
                    help="re-localize only after the V-JEPA predictor was surprised at the target "
                         "(cache from cache_vjepa.py --surprise)")
@@ -110,7 +118,9 @@ def main():
     if not todo:
         return
 
-    runner = OSTrackRunner(a.checkpoint, a.config, save_dir=a.work / "ostrack_output")
+    if a.judge != "ostrack" and not a.reloc_verify:
+        sys.exit("--judge needs --reloc-verify")
+    runner = OSTrackRunner(a.checkpoint, a.config, save_dir=a.work / "ostrack_output", search_factor=a.search_factor)
     if a.fusion:
         runner.enable_fusion(a.fusion, a.fusion_head)
     if a.prior:
@@ -144,7 +154,9 @@ def main():
                                      warn_relax=a.warn_relax,
                                      warn_weights=str(a.warn_weights) if a.warn_weights else None,
                                      future_k=a.future_candidates, memory_guard=a.memory_guard,
-                                     drift_check=a.drift_check, motion=a.motion)
+                                     drift_check=a.drift_check, motion=a.motion,
+                                     search_factor=runner.tracker.params.search_factor,
+                                     judge=a.judge, judge_delta=a.judge_delta)
                 if detector is not None:
                     detector.set_class(seq.rsplit("-", 1)[0])
                 hook = VJEPARelocalizer(cache, w, h, gt[0], params, detector=detector, online=online)
@@ -155,6 +167,8 @@ def main():
             pd.DataFrame(hook.log).to_csv(out / f"{seq}_reloc.csv", index=False)
             if res["checks"]:
                 pd.DataFrame(res["checks"]).to_csv(out / f"{seq}_verify.csv", index=False)
+            if getattr(hook, "cand_log", None):
+                pd.DataFrame(hook.cand_log).to_csv(out / f"{seq}_cands.csv", index=False)
         np.savetxt(out / f"{seq}_score.txt", res["scores"], fmt="%.4f")
         np.savetxt(out / f"{seq}_time.txt", res["times"], fmt="%.5f")
         np.savetxt(out / f"{seq}.txt", res["boxes"], fmt="%.2f", delimiter="\t")  # written last = done marker
