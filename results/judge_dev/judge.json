@@ -1,0 +1,80 @@
+{
+  "rules": [
+    {
+      "rule": "ostrack",
+      "switches": 62,
+      "good": 28,
+      "bad": 4,
+      "net": 24,
+      "drift_good": 2,
+      "drift_bad": 1
+    },
+    {
+      "rule": "vjepa d=0",
+      "switches": 72,
+      "good": 30,
+      "bad": 10,
+      "net": 20,
+      "drift_good": 4,
+      "drift_bad": 7
+    },
+    {
+      "rule": "vjepa d=0.05",
+      "switches": 71,
+      "good": 30,
+      "bad": 9,
+      "net": 21,
+      "drift_good": 4,
+      "drift_bad": 6
+    },
+    {
+      "rule": "vjepa d=0.1",
+      "switches": 70,
+      "good": 30,
+      "bad": 9,
+      "net": 21,
+      "drift_good": 4,
+      "drift_bad": 6
+    },
+    {
+      "rule": "vjepa d=0.15",
+      "switches": 67,
+      "good": 29,
+      "bad": 8,
+      "net": 21,
+      "drift_good": 3,
+      "drift_bad": 5
+    },
+    {
+      "rule": "vjepa d=0.2",
+      "switches": 65,
+      "good": 29,
+      "bad": 6,
+      "net": 23,
+      "drift_good": 3,
+      "drift_bad": 3
+    },
+    {
+      "rule": "vjepa d=0.25",
+      "switches": 65,
+      "good": 29,
+      "bad": 6,
+      "net": 23,
+      "drift_good": 3,
+      "drift_bad": 3
+    },
+    {
+      "rule": "vjepa d=0.3",
+      "switches": 62,
+      "good": 28,
+      "bad": 4,
+      "net": 24,
+      "drift_good": 2,
+      "drift_bad": 1
+    }
+  ],
+  "best_delta": 0.3,
+  "net_gain_over_ostrack": 0,
+  "missed": 17,
+  "decisions": 317
+}
