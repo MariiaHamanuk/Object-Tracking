@@ -73,14 +73,9 @@ def main():
                    help="also propose when OSTrack is confident but V-JEPA sees the target clearly elsewhere")
     p.add_argument("--motion", type=float, default=0.0,
                    help="rank V-JEPA candidates by similarity - MOTION x distance to the predicted track, e.g. 0.2")
-    p.add_argument("--search-factor", type=float, default=None,
-                   help="OSTrack's search crop side / box size (config default 4.0); a wider-window control")
-    p.add_argument("--judge", default="ostrack", choices=["ostrack", "vjepa"],
-                   help="with --reloc-verify: who accepts a candidate. ostrack = its score must beat the current "
-                        "one (original); vjepa = V-JEPA may also accept one that looks clearly more like the "
-                        "first appearance than the current box (see VJEPARelocalizer.judge)")
-    p.add_argument("--judge-delta", type=float, default=0.10,
-                   help="--judge vjepa: needed similarity-to-first-appearance advantage of the candidate")
+    p.add_argument("--search-factor", type=float, help="default 4.0 from config")
+    p.add_argument("--judge", default="ostrack", choices=["ostrack", "vjepa"], help="needs --reloc-verify")
+    p.add_argument("--judge-delta", type=float, default=0.10)
     p.add_argument("--surprise-gate", action="store_true",
                    help="re-localize only after the V-JEPA predictor was surprised at the target "
                         "(cache from cache_vjepa.py --surprise)")

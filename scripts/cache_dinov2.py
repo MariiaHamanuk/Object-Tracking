@@ -1,15 +1,7 @@
-"""Cache DINOv2 maps every `--every` frames, in the same format as scripts/cache_vjepa.py (control experiment).
+"""Cache DINOv2 maps in the same format as cache_vjepa.py (control for V-JEPA).
 
     python scripts/cache_dinov2.py --sequences configs/splits/dev_occlusion.txt --out cache/dinov2
-
-DINOv2 ViT-L/14 on the whole frame squashed to 224x224 gives a 16x16 grid of 1024-dim patch tokens, the same shape
-as the V-JEPA maps. So `run_ostrack_lasot.py --vjepa-cache cache/dinov2` runs the identical relocalizer on
-single-image features: the difference to V-JEPA is what the video model (motion, temporal context) adds.
-
-Output: <out>/<seq>.npz with frames and maps (N, 16, 16, 1024) float16.
 """
-from __future__ import annotations
-
 import argparse
 import shutil
 import sys
@@ -26,25 +18,23 @@ sys.path.insert(0, str(REPO_ROOT))
 from src.data.lasot import read_split  # noqa: E402
 from src.data.remote_zip import stream_sequences  # noqa: E402
 
-DEFAULT_MODEL = "facebook/dinov2-large"
 MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
 STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 
 
 class DINOv2Encoder:
-    def __init__(self, model_id: str = DEFAULT_MODEL, grid: int = 16, device: str | None = None):
+    def __init__(self, model_id="facebook/dinov2-large", grid=16, device=None):
         from transformers import AutoModel
 
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.dtype = torch.float16 if self.device == "cuda" else torch.float32
         self.model = AutoModel.from_pretrained(model_id, torch_dtype=self.dtype).to(self.device).eval()
-        self.patch = self.model.config.patch_size
-        self.grid, self.size = grid, grid * self.patch
-        self.n_extra = 1 + getattr(self.model.config, "num_register_tokens", 0)  # CLS (+ registers)
+        self.grid, self.size = grid, grid * self.model.config.patch_size
+        self.n_extra = 1 + getattr(self.model.config, "num_register_tokens", 0)
 
     @torch.no_grad()
-    def encode_batch(self, frames: list[np.ndarray]) -> torch.Tensor:
-        """RGB frames -> (B, G, G, C); the whole frame is squashed (not cropped), as for V-JEPA."""
+    def encode_batch(self, frames):
+        # whole frame squashed to size x size, like V-JEPA -> (B, G, G, C)
         x = torch.from_numpy(np.stack(frames)).permute(0, 3, 1, 2).float() / 255.0
         x = F.interpolate(x, size=(self.size, self.size), mode="bilinear", antialias=True, align_corners=False)
         x = ((x - MEAN) / STD).to(self.device, self.dtype)
@@ -53,9 +43,9 @@ class DINOv2Encoder:
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser()
     p.add_argument("--sequences", type=Path, default=REPO_ROOT / "configs" / "splits" / "dev_occlusion.txt")
-    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--model", default="facebook/dinov2-large")
     p.add_argument("--every", type=int, default=8)
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--out", type=Path, default=REPO_ROOT / "cache" / "dinov2")
@@ -86,7 +76,7 @@ def main():
         shutil.rmtree(seq_dir, ignore_errors=True)
         n_maps += len(ts)
         el = time.time() - t0
-        print(f"[{k}/{len(todo)}] {seq}: {len(ts)} maps | {n_maps / el:.1f} maps/s | elapsed {el / 60:.0f} min, "
+        print(f"[{k}/{len(todo)}] {seq}: {len(ts)} maps, {n_maps / el:.1f} maps/s, "
               f"eta {el / k * (len(todo) - k) / 60:.0f} min", flush=True)
 
 

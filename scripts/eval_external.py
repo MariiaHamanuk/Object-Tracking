@@ -1,15 +1,8 @@
-"""Evaluate other trackers' published raw LaSOT results with our metrics (AUC/P/NP and ORR) on our splits.
+"""Evaluate other trackers' raw LaSOT results with our metrics.
 
     python scripts/eval_external.py --name samurai_l --src data/sota_raw/samurai --pattern samurai_large
     python scripts/eval_external.py --table results/sota_comparison/table.md
-
-For --name: finds, under --src (zips are extracted first), the folder that holds the most LaSOT test videos as
-<seq>.txt (optionally only paths containing --pattern), converts the boxes to tab-separated x,y,w,h in
-data/sota_norm/<name>/, and runs scripts/evaluate.py on the 280 test videos, dev and holdout ->
-results/sota_<name>_{test,dev,holdout}/. --table summarises every results/sota_*_test run.
 """
-from __future__ import annotations
-
 import argparse
 import json
 import re
@@ -19,13 +12,14 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 from src import config as C  # noqa: E402
 from src.data.lasot import read_split  # noqa: E402
 
-# published LaSOT AUC (source: each repo's README / model zoo), to check our re-evaluation; type = how it handles loss
+# published LaSOT AUC, type
 PUBLISHED = {
     "ostrack256": (69.1, "one-stream ViT, local search (our base)"),
     "ostrack384": (71.1, "same, 384 px input"),
@@ -49,52 +43,47 @@ PUBLISHED = {
 
 SPLITS = {"test": None, "dev": REPO_ROOT / "configs/splits/dev_occlusion.txt",
           "holdout": REPO_ROOT / "configs/splits/test_holdout.txt"}
+LENGTHS = ("1-5", "6-30", "31-150", ">150")
 
 
-def extract(src: Path):
+def extract(src):
     for z in src.rglob("*.zip"):
         out = z.with_suffix("")
         if not out.exists():
             with zipfile.ZipFile(z) as f:
                 f.extractall(out)
-            extract(out)  # zips inside zips
+            extract(out)
 
 
-def find_dir(src: Path, test: set[str], pattern: str | None) -> Path:
-    best, n_best = None, 0
-    dirs = {p.parent for p in src.rglob("*.txt")}
-    for d in dirs:
-        if pattern and pattern not in str(d):
-            continue
-        n = sum((d / f"{s}.txt").exists() for s in test)
-        if n > n_best:
-            best, n_best = d, n
-    if best is None:
+def find_dir(src, test, pattern):
+    dirs = [d for d in {p.parent for p in src.rglob("*.txt")} if not pattern or pattern in str(d)]
+    counts = {d: sum((d / f"{s}.txt").exists() for s in test) for d in dirs}
+    best = max(counts, key=counts.get, default=None)
+    if best is None or counts[best] == 0:
         sys.exit(f"no LaSOT result files under {src}" + (f" matching {pattern!r}" if pattern else ""))
-    print(f"{best}: {n_best}/{len(test)} test videos")
+    print(f"{best}: {counts[best]}/{len(test)} test videos")
     return best
 
 
-def load_any(path: Path) -> np.ndarray:
-    rows = [list(map(float, re.split(r"[,\s]+", line.strip()))) for line in path.read_text().splitlines()
-            if line.strip()]
-    a = np.array(rows, dtype=float)
+def load_any(path):
+    a = np.array([[float(x) for x in re.split(r"[,\s]+", l.strip())] for l in path.read_text().splitlines()
+                  if l.strip()])
     if a.ndim != 2 or a.shape[1] < 4:
         raise ValueError(f"{path}: unexpected shape {a.shape}")
     return a[:, :4]
 
 
-def normalize(d: Path, out: Path, test: set[str], xyxy: bool = False):
+def normalize(d, out, test, xyxy=False):
     out.mkdir(parents=True, exist_ok=True)
     for s in sorted(test):
         if (d / f"{s}.txt").exists():
             b = load_any(d / f"{s}.txt")
-            if xyxy:  # x1, y1, x2, y2 with inclusive corners (GlobalTrack) -> x, y, w, h
+            if xyxy:  # inclusive corners (GlobalTrack)
                 b[:, 2:] = b[:, 2:] - b[:, :2] + 1
             np.savetxt(out / f"{s}.txt", b, fmt="%.2f", delimiter="\t")
 
 
-def run(name: str, src: Path, pattern: str | None, xyxy: bool = False):
+def run(name, src, pattern, xyxy=False):
     test = read_split(C.SPLIT_FILE)
     extract(src)
     norm = REPO_ROOT / "data" / "sota_norm" / name
@@ -106,53 +95,41 @@ def run(name: str, src: Path, pattern: str | None, xyxy: bool = False):
         print(f"  {split}: {out.splitlines()[0] if out else ''}")
 
 
-def table(path: Path):
-    rows = []
-    for d in sorted((REPO_ROOT / "results").glob("sota_*_test")):
-        name = d.name[len("sota_"):-len("_test")]
-        r = {}
-        for split in SPLITS:
-            f = REPO_ROOT / "results" / f"sota_{name}_{split}" / "metrics.json"
-            if f.exists():
-                r[split] = json.loads(f.read_text())
-        rows.append((name, r))
-    rows.sort(key=lambda x: -x[1]["test"]["overall"]["AUC"])
+def summary_row(name):
+    pub, kind = PUBLISHED.get(name, (None, ""))
+    row = dict(tracker=name, type=kind, published=pub)
+    for split in SPLITS:
+        f = REPO_ROOT / "results" / f"sota_{name}_{split}" / "metrics.json"
+        if not f.exists():
+            continue
+        m = json.loads(f.read_text())
+        row[f"{split}_AUC"] = m["overall"]["AUC"]
+        if split != "test":
+            row[f"{split}_ORR"] = m["occlusion"]["ORR"]
+            row[f"{split}_ORR_all"] = m["occlusion"]["ORR_all"]
+        if split == "holdout":
+            b = m["occlusion"]["ORR_by_length"]
+            row["holdout_ORR_by_len"] = " / ".join(
+                f"{b[k]['ORR']:.0f}" if b.get(k, {}).get("ORR") is not None else "-" for k in LENGTHS)
+    return row
 
-    def cell(r, split, key):
-        if split not in r:
-            return "-"
-        m = r[split]
-        if key in ("AUC", "Precision"):
-            return f"{m['overall'][key]:.1f}"
-        return f"{m['occlusion'][key]:.1f}"
 
-    def by_len(r, split):
-        b = r[split]["occlusion"]["ORR_by_length"] if split in r else {}
-        return " / ".join(f"{b[k]['ORR']:.0f}" if b.get(k, {}).get("ORR") is not None else "-"
-                          for k in ("1-5", "6-30", "31-150", ">150"))
-
-    lines = ["| tracker | type | published AUC | test AUC (n=280) | dev AUC | dev ORR | dev ORR_all | holdout AUC | "
-             "holdout ORR | holdout ORR_all | holdout ORR by length 1-5 / 6-30 / 31-150 / >150 |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for name, r in rows:
-        pub, kind = PUBLISHED.get(name, (None, ""))
-        cells = [name, kind, "-" if pub is None else pub, cell(r, "test", "AUC"), cell(r, "dev", "AUC"),
-                 cell(r, "dev", "ORR"), cell(r, "dev", "ORR_all"), cell(r, "holdout", "AUC"), cell(r, "holdout", "ORR"),
-                 cell(r, "holdout", "ORR_all"), by_len(r, "holdout")]
-        lines.append("| " + " | ".join(map(str, cells)) + " |")
-    md = "\n".join(lines) + "\n"
-    print(md)
+def table(path):
+    names = [d.name[len("sota_"):-len("_test")] for d in sorted((REPO_ROOT / "results").glob("sota_*_test"))]
+    df = pd.DataFrame([summary_row(n) for n in names]).sort_values("test_AUC", ascending=False)
+    text = df.to_string(index=False, float_format="%.1f", na_rep="-") + "\n"
+    print(text)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(md)
+    path.write_text(text)
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser()
     p.add_argument("--name")
     p.add_argument("--src", type=Path)
-    p.add_argument("--pattern", default=None, help="only folders whose path contains this")
-    p.add_argument("--xyxy", action="store_true", help="the files hold x1,y1,x2,y2 (inclusive) instead of x,y,w,h")
-    p.add_argument("--table", type=Path, default=None)
+    p.add_argument("--pattern")
+    p.add_argument("--xyxy", action="store_true", help="files hold x1,y1,x2,y2")
+    p.add_argument("--table", type=Path)
     a = p.parse_args()
     if a.name:
         run(a.name, a.src, a.pattern, a.xyxy)

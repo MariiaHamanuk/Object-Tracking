@@ -1,0 +1,32 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../../Downloads/vjepa_reid_check/results"
+		},
+		{
+			"path": "../../../Downloads/ostrack_lasot/results"
+		},
+		{
+			"path": "../../../Downloads/dev_experiments"
+		},
+		{
+			"path": "../../../Downloads/dev_experiments_reloc_2"
+		},
+		{
+			"path": "../../../Downloads/dev_experiments (2)"
+		},
+		{
+			"path": "../../../Downloads/warning_experiments"
+		},
+		{
+			"path": "../../../Downloads/dev_experiments (3)"
+		},
+		{
+			"path": "../../../Downloads/final"
+		}
+	],
+	"settings": {}
+}
