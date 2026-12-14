@@ -24,6 +24,12 @@ def add_path(repo):
     repo = str(Path(repo).resolve())
     if repo not in sys.path:
         sys.path.insert(0, repo)
+    # torch >= 2 dropped torch._six, ODTrack still imports it
+    if "torch._six" not in sys.modules:
+        import collections.abc, types
+        six = types.ModuleType("torch._six")
+        six.string_classes, six.int_classes, six.container_abcs = (str, bytes), int, collections.abc
+        sys.modules["torch._six"] = six
 
 
 def write_local_env(repo, save_dir):
@@ -138,6 +144,21 @@ class ODTrackAdapter(_ScoreMapTracker):
         params.checkpoint, params.debug = str(checkpoint), 0
         self.t = ODTrack(params)
         self._record_scores()
+
+    # the temporal token lives on the network, not on the tracker
+    def initialize(self, image, box):
+        self.t.network.track_query = None
+        super().initialize(image, box)
+
+    def snapshot(self):
+        snap = super().snapshot()
+        snap["_track_query"] = self.t.network.track_query
+        return snap
+
+    def restore(self, snap):
+        snap = dict(snap)
+        self.t.network.track_query = snap.pop("_track_query")
+        super().restore(snap)
 
 
 class MCITrackAdapter(_ScoreMapTracker):
