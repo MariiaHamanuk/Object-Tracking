@@ -131,6 +131,14 @@ class OSTrackAdapter(_ScoreMapTracker):
         self._record_scores()
 
 
+class OSTrack384Adapter(OSTrackAdapter):
+    """Same code, 384 px search region (search factor 5)."""
+    name = "ostrack384"
+
+    def __init__(self, checkpoint, config="vitb_384_mae_ce_32x4_ep300", repo=None, save_dir=None, **_):
+        super().__init__(checkpoint, config=config, repo=repo, save_dir=save_dir)
+
+
 class ODTrackAdapter(_ScoreMapTracker):
     name = "odtrack"
 
@@ -353,7 +361,7 @@ class LoRATAdapter(Tracker):
         return round(x + w / 2 - side / 2), round(y + h / 2 - side / 2), math.ceil(side)
 
 
-ADAPTERS = {a.name: a for a in (OSTrackAdapter, ODTrackAdapter, MCITrackAdapter, SuperDiMPAdapter, LoRATAdapter)}
+ADAPTERS = {a.name: a for a in (OSTrackAdapter, OSTrack384Adapter, ODTrackAdapter, MCITrackAdapter, SuperDiMPAdapter, LoRATAdapter)}
 
 
 def build(name, checkpoint, config=None, repo=None, save_dir=None):

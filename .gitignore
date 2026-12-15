@@ -7,7 +7,8 @@ venv/
 .ipynb_checkpoints/
 
 # Data, checkpoints, caches (великі файли не комітимо)
-/data/
+/data/*
+!/data/README.md
 /datasets/
 /checkpoints/
 /pretrained/
