@@ -102,6 +102,8 @@ def main():
         sys.exit("--fusion / --prior need --vjepa-cache")
     if a.fusion and a.prior:
         sys.exit("use either --fusion or --prior")
+    if a.judge != "ostrack" and not a.reloc_verify:
+        sys.exit("--judge needs --reloc-verify")
     if a.vjepa_cache:
         missing = [s for s in seqs if not (a.vjepa_cache / f"{s}.npz").exists()]
         if missing:
@@ -113,8 +115,6 @@ def main():
     if not todo:
         return
 
-    if a.judge != "ostrack" and not a.reloc_verify:
-        sys.exit("--judge needs --reloc-verify")
     runner = OSTrackRunner(a.checkpoint, a.config, save_dir=a.work / "ostrack_output", search_factor=a.search_factor)
     if a.fusion:
         runner.enable_fusion(a.fusion, a.fusion_head)
@@ -162,7 +162,7 @@ def main():
             pd.DataFrame(hook.log).to_csv(out / f"{seq}_reloc.csv", index=False)
             if res["checks"]:
                 pd.DataFrame(res["checks"]).to_csv(out / f"{seq}_verify.csv", index=False)
-            if getattr(hook, "cand_log", None):
+            if hook.cand_log:
                 pd.DataFrame(hook.cand_log).to_csv(out / f"{seq}_cands.csv", index=False)
         np.savetxt(out / f"{seq}_score.txt", res["scores"], fmt="%.4f")
         np.savetxt(out / f"{seq}_time.txt", res["times"], fmt="%.5f")

@@ -270,11 +270,9 @@ class VJEPARelocalizer:
                   if out_scores[j] >= min_score and sf - cur_first > self.p.judge_delta]
             if ok:
                 k, rule = max(ok, key=lambda j: cand[j][0]), "vjepa"
-        sources = getattr(self, "sources", [])
         for j, (b, sc, (sf, sm)) in enumerate(zip(outs, out_scores, cand)):
             self.cand_log.append(dict(
-                frame=i, trigger=getattr(self, "trigger", ""), cand=j,
-                source=sources[j] if j < len(sources) else "",
+                frame=i, trigger=self.trigger, cand=j, source=self.sources[j],
                 cur_x=box[0], cur_y=box[1], cur_w=box[2], cur_h=box[3], cur_score=score,
                 cur_s_first=cur_first, cur_s_mem=cur_mem,
                 x=b[0], y=b[1], w=b[2], h=b[3], score=sc, s_first=sf, s_mem=sm,
