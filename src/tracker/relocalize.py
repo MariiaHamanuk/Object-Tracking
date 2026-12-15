@@ -19,6 +19,7 @@ import torch
 import torch.nn.functional as F
 
 from src.tracker.fusion import VJEPACache, search_crop
+from src.tracker.ostrack import default_choice
 from src.vjepa.encoder import pool_box
 
 RANKED = ("score", "surp", "local", "rise", "online")
@@ -55,6 +56,8 @@ class RelocParams:
     drift_check: bool = False
     drift_margin: float = 0.15
     motion: float = 0.0
+    judge: str = "ostrack"  # or "vjepa"
+    judge_delta: float = 0.10
 
 
 class RunningRank:
@@ -97,6 +100,8 @@ class VJEPARelocalizer:
         self.prev_local = None
         self.warned, self.last_trigger = False, -10**9
         self.log = []
+        self.cand_log = []
+        self.crop = lambda b: search_crop(b, self.p.search_factor)  # tracker's search window
 
     def _map(self, t: int) -> torch.Tensor:
         return torch.from_numpy(self.cache.at(t).astype(np.float32))
@@ -139,7 +144,7 @@ class VJEPARelocalizer:
         sim = F.cosine_similarity(fmap, m[None, None], dim=-1)
         s_box = float(F.cosine_similarity(pool_box(fmap, box, self.w, self.h), m, dim=0))
         g = sim.shape[0]
-        x1, y1, side = search_crop(box, self.p.search_factor)
+        x1, y1, side = self.crop(box)
 
         def centre(k):
             r, c = divmod(int(k), g)
@@ -242,4 +247,35 @@ class VJEPARelocalizer:
                 if n_future == self.p.future_k:
                     break
         self.log[-1].update(n_vjepa=len(picked), n_yolo=n_yolo, n_future=n_future)
+        self.sources = ["vjepa"] * len(picked) + ["yolo"] * n_yolo + ["future"] * n_future
+        self.trigger = "drift" if drift else "doubt"
         return boxes[0] if self.p.candidates == 1 and n_yolo + n_future == 0 else np.stack(boxes)
+
+    def judge(self, i, box, score, outs, out_scores, min_score):
+        # vjepa: if OSTrack takes nobody, take the candidate most like the first appearance
+        # if it beats the current box by judge_delta. Every candidate is logged for analyze_judge.py
+        fmap = self._map(i)
+        m = F.normalize(self.m_first + self.m_recent, dim=0)
+
+        def sims(b):
+            v = F.normalize(pool_box(fmap, b, self.w, self.h), dim=0)
+            return float((v * self.m_first).sum()), float((v * m).sum())
+
+        cur_first, cur_mem = sims(box)
+        cand = [sims(b) for b in outs]
+        k_default = k = default_choice(score, out_scores, min_score)
+        rule = "ostrack"
+        if self.p.judge == "vjepa" and k is None:
+            ok = [j for j, (sf, _) in enumerate(cand)
+                  if out_scores[j] >= min_score and sf - cur_first > self.p.judge_delta]
+            if ok:
+                k, rule = max(ok, key=lambda j: cand[j][0]), "vjepa"
+        for j, (b, sc, (sf, sm)) in enumerate(zip(outs, out_scores, cand)):
+            self.cand_log.append(dict(
+                frame=i, trigger=self.trigger, cand=j, source=self.sources[j],
+                cur_x=box[0], cur_y=box[1], cur_w=box[2], cur_h=box[3], cur_score=score,
+                cur_s_first=cur_first, cur_s_mem=cur_mem,
+                x=b[0], y=b[1], w=b[2], h=b[3], score=sc, s_first=sf, s_mem=sm,
+                warned=bool(self.warned), chosen=k == j, chosen_by=rule if k == j else "",
+                default_choice=k_default == j))
+        return k

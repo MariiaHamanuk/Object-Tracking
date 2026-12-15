@@ -1,0 +1,71 @@
+{
+  "results": "/content/drive/MyDrive/object_tracking/results_raw/holdout_vjepa_best/lasot",
+  "split": "configs/splits/test_holdout.txt",
+  "window": 30,
+  "iou_thr": 0.5,
+  "lock_window": 10,
+  "overall": {
+    "AUC": 71.89367662509484,
+    "OP50": 82.46770512232436,
+    "OP75": 72.61842080109437,
+    "Precision": 76.96846695624129,
+    "NormPrecision": 81.22283010214997,
+    "n_sequences": 240
+  },
+  "videos_with_absence": {
+    "AUC": 65.54755858041581,
+    "OP50": 75.86174483937907,
+    "OP75": 64.46402090455224,
+    "Precision": 71.43510933969748,
+    "NormPrecision": 74.2550676797493,
+    "n_sequences": 124
+  },
+  "videos_without_absence": {
+    "AUC": 78.67745798319997,
+    "OP50": 89.529248873059,
+    "OP75": 81.33519310429462,
+    "Precision": 82.88343544289165,
+    "NormPrecision": 88.67112786402667,
+    "n_sequences": 116
+  },
+  "occlusion": {
+    "n_episodes": 483,
+    "n_locked_before": 322,
+    "ORR": 79.8136645962733,
+    "ORR_all": 65.21739130434783,
+    "median_frames_to_recover": 2.0,
+    "mean_iou_after": 52.67145185911997,
+    "ORR_by_length": {
+      "1-5": {
+        "n": 175,
+        "ORR": 84.57142857142857
+      },
+      "6-30": {
+        "n": 110,
+        "ORR": 79.0909090909091
+      },
+      "31-150": {
+        "n": 32,
+        "ORR": 59.375
+      },
+      ">150": {
+        "n": 5,
+        "ORR": 60.0
+      }
+    },
+    "ORR_by_kind": {
+      "both": {
+        "n": 10,
+        "ORR": 70.0
+      },
+      "full_occlusion": {
+        "n": 188,
+        "ORR": 77.6595744680851
+      },
+      "out_of_view": {
+        "n": 124,
+        "ORR": 83.87096774193549
+      }
+    }
+  }
+}

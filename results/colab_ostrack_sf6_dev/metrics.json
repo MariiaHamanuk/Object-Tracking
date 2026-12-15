@@ -1,0 +1,66 @@
+{
+  "results": "/content/drive/MyDrive/object_tracking/results_raw/colab_ostrack_sf6_dev/lasot",
+  "split": "configs/splits/dev_occlusion.txt",
+  "window": 30,
+  "iou_thr": 0.5,
+  "lock_window": 10,
+  "overall": {
+    "AUC": 32.36330983020804,
+    "OP50": 34.66651794185749,
+    "OP75": 26.61962111643709,
+    "Precision": 30.582875249758747,
+    "NormPrecision": 33.49373884093447,
+    "n_sequences": 40
+  },
+  "videos_with_absence": {
+    "AUC": 32.36330983020804,
+    "OP50": 34.66651794185749,
+    "OP75": 26.61962111643709,
+    "Precision": 30.582875249758747,
+    "NormPrecision": 33.49373884093447,
+    "n_sequences": 40
+  },
+  "videos_without_absence": {
+    "n_sequences": 0
+  },
+  "occlusion": {
+    "n_episodes": 419,
+    "n_locked_before": 76,
+    "ORR": 63.1578947368421,
+    "ORR_all": 17.18377088305489,
+    "median_frames_to_recover": 5.0,
+    "mean_iou_after": 41.635602426604336,
+    "ORR_by_length": {
+      "1-5": {
+        "n": 19,
+        "ORR": 47.368421052631575
+      },
+      "6-30": {
+        "n": 28,
+        "ORR": 82.14285714285714
+      },
+      "31-150": {
+        "n": 25,
+        "ORR": 56.00000000000001
+      },
+      ">150": {
+        "n": 4,
+        "ORR": 50.0
+      }
+    },
+    "ORR_by_kind": {
+      "both": {
+        "n": 2,
+        "ORR": 50.0
+      },
+      "full_occlusion": {
+        "n": 27,
+        "ORR": 59.25925925925925
+      },
+      "out_of_view": {
+        "n": 47,
+        "ORR": 65.95744680851064
+      }
+    }
+  }
+}

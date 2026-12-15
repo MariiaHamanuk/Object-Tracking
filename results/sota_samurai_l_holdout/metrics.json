@@ -1,0 +1,71 @@
+{
+  "results": "/home/nstr/code/uni/ai/Object-Tracking/data/sota_norm/samurai_l",
+  "split": "/home/nstr/code/uni/ai/Object-Tracking/configs/splits/test_holdout.txt",
+  "window": 30,
+  "iou_thr": 0.5,
+  "lock_window": 10,
+  "overall": {
+    "AUC": 76.23090100832451,
+    "OP50": 87.75543158456554,
+    "OP75": 72.86681820500546,
+    "Precision": 81.48094805618152,
+    "NormPrecision": 84.72245694940354,
+    "n_sequences": 240
+  },
+  "videos_with_absence": {
+    "AUC": 72.14969853002992,
+    "OP50": 82.82677967766608,
+    "OP75": 67.80166163584093,
+    "Precision": 79.29367396741115,
+    "NormPrecision": 80.40558218871323,
+    "n_sequences": 124
+  },
+  "videos_without_absence": {
+    "AUC": 80.59356572650147,
+    "OP50": 93.02399051952717,
+    "OP75": 78.2812959168709,
+    "Precision": 83.81906863383257,
+    "NormPrecision": 89.33704721083112,
+    "n_sequences": 116
+  },
+  "occlusion": {
+    "n_episodes": 483,
+    "n_locked_before": 409,
+    "ORR": 92.90953545232273,
+    "ORR_all": 85.92132505175984,
+    "median_frames_to_recover": 0.0,
+    "mean_iou_after": 68.7866204111636,
+    "ORR_by_length": {
+      "1-5": {
+        "n": 244,
+        "ORR": 94.67213114754098
+      },
+      "6-30": {
+        "n": 128,
+        "ORR": 91.40625
+      },
+      "31-150": {
+        "n": 32,
+        "ORR": 87.5
+      },
+      ">150": {
+        "n": 5,
+        "ORR": 80.0
+      }
+    },
+    "ORR_by_kind": {
+      "both": {
+        "n": 8,
+        "ORR": 75.0
+      },
+      "full_occlusion": {
+        "n": 250,
+        "ORR": 93.60000000000001
+      },
+      "out_of_view": {
+        "n": 151,
+        "ORR": 92.71523178807946
+      }
+    }
+  }
+}
